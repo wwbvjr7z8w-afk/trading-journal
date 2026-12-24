@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Gestione profili — Trading Journal</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{--bg:#0d0f18;--surface:#141824;--surface2:#1c2030;--border:#252a40;--accent:#4f7cff;--green:#00d4a0;--red:#ff4d6d;--yellow:#ffd166;--text:#dde1f5;--muted:#7880a8;}
+body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;font-size:14px;padding:30px 16px;}
+.wrap{max-width:760px;margin:0 auto;}
+h1{font-size:22px;font-weight:800;margin-bottom:6px;}
+.sub{color:var(--muted);font-size:13px;margin-bottom:22px;line-height:1.5;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:18px;}
+.step{font-size:12px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;}
+.card h2{font-size:15px;font-weight:800;margin-bottom:8px;}
+.card p{color:var(--muted);font-size:13px;line-height:1.55;margin-bottom:12px;}
+label{display:block;font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px;}
+input,textarea{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:9px 12px;font-size:14px;outline:none;font-family:inherit;}
+textarea{font-family:ui-monospace,Menlo,monospace;font-size:12px;min-height:90px;resize:vertical;}
+input:focus,textarea:focus{border-color:var(--accent);}
+.row{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;margin-bottom:6px;}
+button{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:10px 16px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;}
+button:hover{opacity:.88;}
+button.ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+.out{display:flex;gap:8px;align-items:stretch;}
+.out textarea,.out input{flex:1;}
+.users{display:flex;flex-direction:column;gap:6px;margin:10px 0;}
+.user{display:flex;align-items:center;gap:10px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;}
+.user strong{flex:1;}
+.user button{background:rgba(255,77,109,.12);color:var(--red);padding:5px 10px;}
+.empty{color:var(--muted);font-size:13px;font-style:italic;}
+.msg{font-size:12px;margin-top:6px;min-height:16px;}
+.msg.err{color:var(--red);} .msg.ok{color:var(--green);}
+code{background:var(--surface2);border:1px solid var(--border);border-radius:5px;padding:1px 6px;font-size:12px;color:var(--yellow);}
+ol{margin:4px 0 0 18px;color:var(--muted);font-size:13px;line-height:1.8;}
+@media(max-width:600px){.row{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🔐 Gestione profili del Trading Journal</h1>
+  <div class="sub">Da qui crei, modifichi o rimuovi i profili del team. Le password vengono cifrate direttamente in questo browser: non vengono inviate da nessuna parte e non vengono salvate in chiaro. Il risultato va incollato nelle impostazioni del sito su Netlify.</div>
+
+  <div class="card">
+    <div class="step">Passo 1 · Utenti esistenti (se ce ne sono)</div>
+    <h2>Incolla il valore attuale di <code>JOURNAL_USERS</code></h2>
+    <p>La prima volta lascia vuoto. Se hai già creato dei profili, copia qui il valore attuale da Netlify, così li mantieni e aggiungi o togli solo quelli che vuoi.</p>
+    <textarea id="current" placeholder='{"alex":"pbkdf2$210000$..."}' oninput="loadCurrent()"></textarea>
+    <div class="msg" id="cur-msg"></div>
+  </div>
+
+  <div class="card">
+    <div class="step">Passo 2 · Aggiungi o cambia password</div>
+    <h2>Nuovo profilo</h2>
+    <p>Username: solo lettere minuscole, numeri, punto, trattino o underscore (es. <code>alex</code>, <code>mario.rossi</code>). Se l'username esiste già, la sua password viene sostituita.</p>
+    <div class="row">
+      <div><label>Username</label><input id="u" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="es. alex"></div>
+      <div><label>Password (min. 8 caratteri)</label><input id="p" type="text" autocomplete="off" placeholder="password del profilo"></div>
+      <button onclick="addUser()" id="add-btn">+ Aggiungi</button>
+    </div>
+    <div class="msg" id="add-msg"></div>
+    <label style="margin-top:12px">Profili che verranno salvati</label>
+    <div class="users" id="users"></div>
+  </div>
+
+  <div class="card">
+    <div class="step">Passo 3 · Copia su Netlify</div>
+    <h2>Valore da incollare in <code>JOURNAL_USERS</code></h2>
+    <div class="out"><textarea id="result" readonly></textarea><button class="ghost" onclick="copy('result',this)">📋 Copia</button></div>
+    <h2 style="margin-top:18px">Segreto per <code>JOURNAL_SECRET</code> <span style="color:var(--muted);font-weight:600;font-size:12px">(solo la prima volta)</span></h2>
+    <p>Serve a firmare gli accessi. Generalo una volta sola e non cambiarlo: se lo cambi, tutti dovranno rifare l'accesso.</p>
+    <div class="out"><input id="secret" readonly><button class="ghost" onclick="genSecret()">🎲 Genera</button><button class="ghost" onclick="copy('secret',this)">📋 Copia</button></div>
+    <p style="margin-top:14px;margin-bottom:0">Su Netlify: <strong>Site configuration → Environment variables → Add a variable</strong>, crea o aggiorna <code>JOURNAL_USERS</code> e <code>JOURNAL_SECRET</code>. Poi <strong>Deploys → Trigger deploy → Deploy site</strong>, così il sito usa i nuovi valori.</p>
+  </div>
+</div>
+
+<script>
+const ITER=210000;
+let users={};
+const b64=u8=>btoa(String.fromCharCode(...u8));
+function esc(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function hashPassword(pw){
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:ITER,hash:'SHA-256'},key,256);
+  return `pbkdf2$${ITER}$${b64(salt)}$${b64(new Uint8Array(bits))}`;
+}
+function render(){
+  const names=Object.keys(users).sort();
+  document.getElementById('users').innerHTML=names.length
+    ?names.map(n=>`<div class="user">👤 <strong>${esc(n)}</strong><button onclick="removeUser('${esc(n)}')">Rimuovi</button></div>`).join('')
+    :'<div class="empty">Nessun profilo ancora.</div>';
+  document.getElementById('result').value=names.length?JSON.stringify(Object.fromEntries(names.map(n=>[n,users[n]]))):'';
+}
+function loadCurrent(){
+  const t=document.getElementById('current').value.trim(), m=document.getElementById('cur-msg');
+  if(!t){users={};m.textContent='';render();return;}
+  try{
+    const o=JSON.parse(t); if(typeof o!=='object'||Array.isArray(o)) throw 0;
+    users={}; Object.entries(o).forEach(([k,v])=>users[k.toLowerCase()]=String(v));
+    m.className='msg ok'; m.textContent=`✓ ${Object.keys(users).length} profili caricati`;
+  }catch{m.className='msg err';m.textContent='Valore non valido: deve essere il JSON copiato da Netlify.';}
+  render();
+}
+async function addUser(){
+  const u=document.getElementById('u').value.trim().toLowerCase(), p=document.getElementById('p').value, m=document.getElementById('add-msg');
+  m.className='msg err';
+  if(!/^[a-z0-9._-]{2,40}$/.test(u)){m.textContent='Username non valido (2-40 caratteri: a-z, 0-9, . _ -).';return;}
+  if(p.length<8){m.textContent='La password deve avere almeno 8 caratteri.';return;}
+  const btn=document.getElementById('add-btn'); btn.disabled=true; btn.textContent='Cifratura…';
+  const existed=!!users[u];
+  users[u]=await hashPassword(p);
+  btn.disabled=false; btn.textContent='+ Aggiungi';
+  document.getElementById('u').value=''; document.getElementById('p').value='';
+  m.className='msg ok'; m.textContent=existed?`✓ Password di "${u}" aggiornata`:`✓ Profilo "${u}" aggiunto. Comunica a questa persona username e password.`;
+  render();
+}
+function removeUser(n){if(confirm(`Rimuovere il profilo "${n}"? Non potrà più accedere (i suoi dati restano salvati).`)){delete users[n];render();}}
+function genSecret(){
+  const el=document.getElementById('secret');
+  if(el.value&&!confirm('Hai già generato un segreto. Generarne uno nuovo? Se è già su Netlify, cambiarlo farà uscire tutti.')) return;
+  const r=crypto.getRandomValues(new Uint8Array(32));
+  el.value=b64(r).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+async function copy(id,btn){
+  const v=document.getElementById(id).value; if(!v) return;
+  try{await navigator.clipboard.writeText(v);}catch{document.getElementById(id).select();document.execCommand('copy');}
+  const t=btn.textContent; btn.textContent='✓ Copiato'; setTimeout(()=>btn.textContent=t,1500);
+}
+render();
+</script>
+</body>
+</html>
